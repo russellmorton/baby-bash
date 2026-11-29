@@ -9,7 +9,7 @@ const PENTATONIC = new Set([0, 2, 4, 7, 9]); // C D E G A
 /**
  * Open the app with the spy installed and Google Fonts stubbed out (no network in tests).
  * Halloween (all of October) and Christmas (12 November to 6 January) are off unless asked for, so the tests don't
- * depend on the date. null leaves it to the date and the switch.
+ * depend on the date. null leaves it to the date and the theme chooser.
  */
 async function open(page, { halloween = 0, christmas = 0 } = {}) {
   const errors = [];
@@ -532,29 +532,33 @@ test.describe('Halloween', () => {
     await expect(page.locator('#start .boo')).toBeHidden();
   });
 
-  test('the switch on the start card turns it on and off without starting the toy, and is remembered', async ({ page }) => {
+  test('picking Halloween on the start card turns it on without starting the toy, and is remembered', async ({ page }) => {
     await page.clock.setFixedTime(new Date(2026, 4, 12, 10, 0)); // May
-    await open(page, { halloween: null });
-    const toggle = page.getByRole('button', { name: 'Halloween' });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await open(page, { halloween: null, christmas: null });
+    const radio = name => page.getByRole('radio', { name });
+    await expect(radio('Auto')).toBeChecked();
     await expect(page.locator('#start .boo')).toBeHidden();
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await radio('Halloween').click();
+    await expect(radio('Halloween')).toBeChecked();
     await expect(page.locator('#start .boo')).toBeVisible();
     await expect(page.locator('#start')).toBeVisible();
     expect(await spy(page, 's => s.contexts')).toBe(0);
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Halloween' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Halloween' }).focus();
+    await expect(radio('Halloween')).toBeChecked();
+    // the arrow keys move along the chooser, and Enter and Space don't start the toy
+    await radio('Halloween').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(radio('Everyday')).toBeChecked();
+    await expect(page.locator('#start .boo')).toBeHidden();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Halloween' })).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Space');
     await expect(page.locator('#start')).toBeVisible();
 
-    // and once switched on, Halloween words spell out
-    await page.keyboard.press('Space');
-    await expect(page.getByRole('button', { name: 'Halloween' })).toHaveAttribute('aria-pressed', 'true');
+    // and once picked, Halloween words spell out
+    await page.keyboard.press('ArrowRight');
+    await expect(radio('Halloween')).toBeChecked();
     await page.mouse.click(300, 300);
     await expect(page.locator('#start')).toBeHidden();
     await page.waitForTimeout(200);
@@ -672,29 +676,28 @@ test.describe('Christmas', () => {
     await expect(page.locator('#start .merry-tag')).toBeHidden();
   });
 
-  test('the switch turns it on without starting the toy, is remembered, and turns Halloween off', async ({ page }) => {
+  test('picking Christmas turns it on without starting the toy, is remembered, and turns Halloween off', async ({ page }) => {
     await page.clock.setFixedTime(new Date(2026, 9, 20, 10, 0)); // October: Halloween by the date
     await open(page, { halloween: null, christmas: null });
-    const merrySwitch = page.getByRole('button', { name: 'Christmas' }), spookySwitch = page.getByRole('button', { name: 'Halloween' });
-    await expect(spookySwitch).toHaveAttribute('aria-pressed', 'true');
-    await expect(merrySwitch).toHaveAttribute('aria-pressed', 'false');
+    const radio = name => page.getByRole('radio', { name });
+    await expect(radio('Auto')).toBeChecked();
+    await expect(page.locator('#start .boo')).toBeVisible();
 
-    await merrySwitch.click();
-    await expect(merrySwitch).toHaveAttribute('aria-pressed', 'true');
-    await expect(spookySwitch).toHaveAttribute('aria-pressed', 'false');
+    await radio('Christmas').click();
+    await expect(radio('Christmas')).toBeChecked();
+    await expect(radio('Auto')).not.toBeChecked();
     await expect(page.locator('#start .merry-tag')).toBeVisible();
     await expect(page.locator('#start .boo')).toBeHidden();
     await expect(page.locator('#start')).toBeVisible();
     expect(await spy(page, 's => s.contexts')).toBe(0);
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Christmas' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Christmas' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Christmas' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(radio('Christmas')).toBeChecked();
+    await radio('Auto').click();
+    await expect(page.locator('#start .boo')).toBeVisible();
+    await expect(page.locator('#start .merry-tag')).toBeHidden();
+    await radio('Christmas').click();
     await expect(page.locator('#start')).toBeVisible();
-    await page.keyboard.press('Space');
-    await expect(page.getByRole('button', { name: 'Christmas' })).toHaveAttribute('aria-pressed', 'true');
 
     // and Christmas words spell out
     await page.mouse.click(300, 300);
