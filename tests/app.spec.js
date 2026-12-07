@@ -480,6 +480,19 @@ test.describe('keeping little hands in the app', () => {
     await expect(page.locator('#start')).toBeHidden();
   });
 
+  test('on a computer, holding the corner ✕ with the mouse exits', async ({ page }) => {
+    await open(page);
+    await start(page);
+    const exit = page.locator('#exit');
+    await expect(exit).toBeVisible();
+    const box = await exit.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(page.locator('#start')).toBeVisible({ timeout: 2500 });
+    await page.mouse.up();
+    await expect(exit).toBeHidden();
+  });
+
   test('on a touch screen, holding the corner ✕ exits; a quick tap does not', async ({ page }) => {
     await open(page);
     const touch = (sel, type) => page.evaluate(([sel, type]) => {
@@ -488,9 +501,8 @@ test.describe('keeping little hands in the app', () => {
     }, [sel, type]);
     const exit = page.locator('#exit');
 
-    await page.keyboard.press('KeyQ');
-    await expect(exit).toBeHidden(); // keyboard and mouse users have Esc
-    await touch(null, 'pointerdown'); // first touch reveals it
+    await expect(exit).toBeHidden(); // only while playing
+    await touch(null, 'pointerdown');
     await expect(exit).toBeVisible();
     await page.waitForTimeout(200); // the hello chord's staggered notes have all started
     const notesBefore = await noteCount(page);
